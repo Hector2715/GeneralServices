@@ -22,11 +22,35 @@ class User extends Authenticatable
      *
      * @return array<string, string>
      */
+    // Dentro de $fillable en User.php:
+    protected $fillable = [
+        'name',
+        'email',
+        'password',
+        'role',
+        'phone',
+        'specialty',
+        'is_active',
+    ];
+
+    // Dentro de casts() en User.php:
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'role' => \App\Enums\UserRole::class,
+            'is_active' => 'boolean',
         ];
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->role === \App\Enums\UserRole::Admin;
+    }
+
+    public function isTechnician(): bool
+    {
+        return $this->role === \App\Enums\UserRole::Technician;
     }
 }

@@ -24,7 +24,7 @@
         {{ $slot }}
     </main>
 
-    <livewire:layout.footer />
+    <livewire:layout.footer/>
     <livewire:layout.cart-drawer />
 </body>
 </html>

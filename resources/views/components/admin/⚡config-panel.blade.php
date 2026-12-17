@@ -1,19 +1,25 @@
 <?php
 
 use App\Enums\DiagnosticStatus;
+use App\Enums\UserRole;
 use App\Models\DiagnosticRequest;
+use App\Models\Order;
+use App\Models\Product;
 use App\Models\ServiceCategory;
 use App\Models\ServiceIssue;
 use App\Models\ServiceItem;
 use App\Models\ServiceZone;
 use App\Models\SystemSetting;
-use App\Models\Product;
+use App\Models\User;
 use App\Services\Currency\BcvRateService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 use Livewire\Component;
 
 new class extends Component
 {
-    public string $activeTab = 'requests'; // requests, categories, issues, zones, settings
+    public string $activeTab = 'requests'; // requests, categories, issues, zones, settings, technicians, products, orders
 
     // --- Tab: Ajustes Generales y Tasa BCV ---
     public float $bcvRate = 930.00;
@@ -74,7 +80,7 @@ new class extends Component
 
     // --- Modal de Confirmación de Eliminación ---
     public bool $confirmDeleteModal = false;
-    public string $deleteType = ''; // category, item, issue, zone
+    public string $deleteType = ''; // category, item, issue, zone, product
     public ?int $deleteTargetId = null;
     public string $deleteTargetLabel = '';
 
@@ -152,7 +158,6 @@ new class extends Component
     }
 
     // ===================== TECNICOS / REPORTES =====================
-
     public function createTechnician(): void
     {
         $this->validate([
@@ -163,13 +168,13 @@ new class extends Component
             'techPassword' => 'required|string|min:6',
         ]);
 
-        \App\Models\User::create([
+        User::create([
             'name' => $this->techName,
             'email' => $this->techEmail,
             'phone' => $this->techPhone,
             'specialty' => $this->techSpecialty,
-            'password' => \Illuminate\Support\Facades\Hash::make($this->techPassword),
-            'role' => \App\Enums\UserRole::Technician,
+            'password' => Hash::make($this->techPassword),
+            'role' => UserRole::Technician,
             'is_active' => true,
         ]);
 
@@ -332,7 +337,12 @@ new class extends Component
     {
         $this->validate([
             'productCategoryId' => 'nullable|exists:service_categories,id',
-            'productSku' => 'nullable|string|max:50|unique:products,sku,' . $this->editingProductId,
+            'productSku' => [
+                'nullable',
+                'string',
+                'max:50',
+                Rule::unique('products', 'sku')->ignore($this->editingProductId),
+            ],
             'productName' => 'required|string|max:150',
             'productBrand' => 'nullable|string|max:80',
             'productDescription' => 'nullable|string|max:500',
@@ -363,14 +373,14 @@ new class extends Component
 
     public function updateOrderStatus(int $orderId, string $newStatus): void
     {
-        \Illuminate\Support\Facades\DB::transaction(function () use ($orderId, $newStatus) {
-            $order = \App\Models\Order::with('items')->lockForUpdate()->findOrFail($orderId);
+        DB::transaction(function () use ($orderId, $newStatus) {
+            $order = Order::with('items')->lockForUpdate()->findOrFail($orderId);
 
             // Si pasa a 'confirmed' o 'delivered' y aún no se había descontado el stock -> DESCONTAR
             if (in_array($newStatus, ['confirmed', 'delivered'], true) && ! $order->stock_deducted) {
                 foreach ($order->items as $item) {
                     if ($item->product_id) {
-                        \App\Models\Product::where('id', $item->product_id)
+                        Product::where('id', $item->product_id)
                             ->where('stock', '>=', $item->quantity)
                             ->decrement('stock', $item->quantity);
                     }
@@ -382,7 +392,7 @@ new class extends Component
             if ($newStatus === 'cancelled' && $order->stock_deducted) {
                 foreach ($order->items as $item) {
                     if ($item->product_id) {
-                        \App\Models\Product::where('id', $item->product_id)
+                        Product::where('id', $item->product_id)
                             ->increment('stock', $item->quantity);
                     }
                 }
@@ -460,34 +470,34 @@ new class extends Component
                 ->get(),
             'zones' => ServiceZone::orderBy('city')->orderBy('zone_name')->get(),
             'requests' => DiagnosticRequest::with(['category', 'item', 'zone', 'technician'])->latest()->take(30)->get(),
-            'technicians' => \App\Models\User::where('role', \App\Enums\UserRole::Technician)->orderBy('name')->get(),
+            'technicians' => User::where('role', UserRole::Technician)->orderBy('name')->get(),
             'products' => Product::with('category')->latest()->get(),
-            'orders' => \App\Models\Order::with('items.product')->latest()->take(30)->get(),
+            'orders' => Order::with('items.product')->latest()->take(30)->get(),
         ];
     }
 };
 ?>
 
-<div class="space-y-6">
+<div class="space-y-6 min-w-0 max-w-full">
     {{-- Encabezado del Panel Admin --}}
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-        <div>
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm min-w-0">
+        <div class="min-w-0">
             <span class="inline-block px-3 py-1 text-xs font-bold rounded-full bg-amber-100 text-amber-800">
                 Panel de Control • General Service Morales
             </span>
-            <h2 class="text-2xl font-extrabold text-slate-900 mt-2">Administración de Servicios y Tarifas</h2>
-            <p class="text-sm text-slate-500">Todo lo que configures aquí alimenta en tiempo real el cotizador de clientes.</p>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-2 break-words">Administración de Servicios y Tarifas</h2>
+            <p class="text-xs sm:text-sm text-slate-500">Todo lo que configures aquí alimenta en tiempo real el cotizador de clientes.</p>
         </div>
     </div>
 
     @if (session('admin_message'))
-        <div class="p-4 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-medium flex items-center justify-between">
-            <span>{{ session('admin_message') }}</span>
+        <div class="p-4 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-medium flex items-center justify-between gap-3">
+            <span class="break-words">{{ session('admin_message') }}</span>
         </div>
     @endif
 
     {{-- Navegación Interna de Admin --}}
-    <div class="flex flex-wrap gap-2 bg-white p-2 rounded-2xl border border-slate-200 shadow-sm">
+    <div class="flex gap-1.5 sm:gap-2 overflow-x-auto pb-1 sm:flex-wrap bg-white p-2 rounded-2xl border border-slate-200 shadow-sm">
         @php
             $tabs = [
                 'requests' => 'Solicitudes Recibidas',
@@ -497,13 +507,13 @@ new class extends Component
                 'settings' => '4. Tasa BCV y Horarios',
                 'technicians' => '5. Equipo Técnico',
                 'products' => '6. Catálogo de Repuestos',
-                'orders' => 'Pedidos Tienda'
+                'orders' => 'Pedidos Tienda',
             ];
         @endphp
 
         @foreach ($tabs as $key => $label)
             <button type="button" wire:click="$set('activeTab', '{{ $key }}')"
-                    class="px-4 py-2.5 rounded-lg text-sm font-semibold transition cursor-pointer
+                    class="px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition cursor-pointer
                     {{ $activeTab === $key ? 'bg-brand-primary text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100' }}">
                 {{ $label }}
             </button>
@@ -512,32 +522,32 @@ new class extends Component
 
     {{-- ==================== TAB 1: SOLICITUDES RECIBIDAS ==================== --}}
     @if ($activeTab === 'requests')
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <div class="p-6 border-b border-slate-100">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden min-w-0">
+            <div class="p-4 sm:p-6 border-b border-slate-100">
                 <h3 class="text-lg font-bold text-slate-900">Diagnósticos Solicitados por Clientes</h3>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-sm">
                     <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
                         <tr>
-                            <th class="px-5 py-3.5">Código</th>
-                            <th class="px-5 py-3.5">Cliente</th>
-                            <th class="px-5 py-3.5">Servicio / Equipo</th>
-                            <th class="px-5 py-3.5">Ubicación</th>
-                            <th class="px-5 py-3.5">Estimado (USD / Bs)</th>
-                            <th class="px-5 py-3.5">Técnico Asignado</th>
-                            <th class="px-5 py-3.5">Estado</th>
+                            <th class="px-4 sm:px-5 py-3.5 whitespace-nowrap">Código</th>
+                            <th class="px-4 sm:px-5 py-3.5 whitespace-nowrap">Cliente</th>
+                            <th class="px-4 sm:px-5 py-3.5 whitespace-nowrap">Servicio / Equipo</th>
+                            <th class="px-4 sm:px-5 py-3.5 whitespace-nowrap">Ubicación</th>
+                            <th class="px-4 sm:px-5 py-3.5 whitespace-nowrap">Estimado (USD / Bs)</th>
+                            <th class="px-4 sm:px-5 py-3.5 whitespace-nowrap">Técnico Asignado</th>
+                            <th class="px-4 sm:px-5 py-3.5 whitespace-nowrap">Estado</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @forelse ($requests as $req)
                             <tr class="hover:bg-slate-50/70">
-                                <td class="px-5 py-4 font-bold text-brand-primary">{{ $req->code }}</td>
-                                <td class="px-5 py-4">
+                                <td class="px-4 sm:px-5 py-4 font-bold text-brand-primary whitespace-nowrap">{{ $req->code }}</td>
+                                <td class="px-4 sm:px-5 py-4">
                                     <div class="font-semibold text-slate-900">{{ $req->customer_name }}</div>
                                     <div class="text-xs text-slate-500">{{ $req->customer_phone }}</div>
                                 </td>
-                                <td class="px-5 py-4">
+                                <td class="px-4 sm:px-5 py-4">
                                     <div class="font-medium text-slate-800">
                                         {{ $req->item?->name ?? $req->custom_service_text ?? 'Servicio Personalizado' }}
                                     </div>
@@ -545,11 +555,11 @@ new class extends Component
                                         <div class="text-xs text-slate-500 line-clamp-1">{{ $req->custom_issue_description }}</div>
                                     @endif
                                 </td>
-                                <td class="px-5 py-4">
+                                <td class="px-4 sm:px-5 py-4">
                                     <div class="font-medium text-slate-800">{{ $req->zone?->zone_name ?? 'Sin zona' }}</div>
                                     <div class="text-xs text-slate-500">{{ $req->address_details }}</div>
                                 </td>
-                                <td class="px-5 py-4">
+                                <td class="px-4 sm:px-5 py-4 whitespace-nowrap">
                                     <div class="font-bold text-slate-900">
                                         ${{ number_format($req->estimated_min_usd, 2) }} - ${{ number_format($req->estimated_max_usd, 2) }}
                                     </div>
@@ -557,9 +567,9 @@ new class extends Component
                                         Bs. {{ number_format($req->estimated_min_usd * $req->exchange_rate_snapshot, 2, ',', '.') }}
                                     </div>
                                 </td>
-                                <td class="px-5 py-4">
+                                <td class="px-4 sm:px-5 py-4">
                                     <select wire:change="assignTechnician({{ $req->id }}, $event.target.value)"
-                                            class="text-xs font-semibold rounded-lg border-slate-300 py-1.5 px-2.5">
+                                            class="text-xs font-semibold rounded-lg border-slate-300 py-1.5 px-2.5 max-w-[200px]">
                                         <option value="">Sin asignar</option>
                                         @foreach ($technicians as $tech)
                                             <option value="{{ $tech->id }}" @selected($req->technician_id === $tech->id)>
@@ -568,7 +578,7 @@ new class extends Component
                                         @endforeach
                                     </select>
                                 </td>
-                                <td class="px-5 py-4">
+                                <td class="px-4 sm:px-5 py-4">
                                     <select wire:change="updateRequestStatus({{ $req->id }}, $event.target.value)"
                                             class="text-xs font-semibold rounded-lg border-slate-300 py-1.5 px-2.5">
                                         @foreach (DiagnosticStatus::cases() as $status)
@@ -581,7 +591,7 @@ new class extends Component
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="px-5 py-10 text-center text-slate-500">
+                                <td colspan="7" class="px-5 py-10 text-center text-slate-500">
                                     Aún no hay solicitudes de diagnóstico registradas.
                                 </td>
                             </tr>
@@ -594,9 +604,9 @@ new class extends Component
 
     {{-- ==================== TAB 2: RUBROS Y EQUIPOS ==================== --}}
     @if ($activeTab === 'categories')
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 min-w-0">
             {{-- Columna Izquierda: Rubros Principales --}}
-            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+            <div class="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5 min-w-0">
                 <h3 class="text-lg font-bold text-slate-900">Rubros de Servicio (Ej. Refrigeración, Electricidad)</h3>
 
                 <form wire:submit="saveCategory" class="space-y-3 bg-slate-50 p-4 rounded-lg border border-slate-200">
@@ -612,7 +622,7 @@ new class extends Component
                                    class="w-full rounded-lg border-slate-300 text-sm">
                         </div>
                     </div>
-                    <div class="flex items-center justify-between pt-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
                         <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700">
                             <input type="checkbox" wire:model="categoryActive" class="rounded text-brand-primary">
                             Activo en pantalla
@@ -630,14 +640,14 @@ new class extends Component
 
                 <div class="divide-y divide-slate-100">
                     @foreach ($categories as $cat)
-                        <div class="py-3 flex items-center justify-between gap-3">
-                            <div>
-                                <div class="font-bold text-slate-900 text-sm">{{ $cat->name }}</div>
+                        <div class="py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 min-w-0">
+                            <div class="min-w-0 flex-1">
+                                <div class="font-bold text-slate-900 text-sm break-words">{{ $cat->name }}</div>
                                 <div class="text-xs text-slate-500">{{ $cat->items_count }} equipos/trabajos • {{ $cat->is_active ? 'Activo' : 'Oculto' }}</div>
                             </div>
-                            <div class="flex items-center gap-2">
+                            <div class="flex items-center gap-2 shrink-0">
                                 <button type="button" wire:click="editCategory({{ $cat->id }})" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 cursor-pointer">Editar</button>
-                                <button type="button" wire:click="confirmDelete('category', {{ $cat->id }}, '{{ $cat->name }}')" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer">Eliminar</button>
+                                <button type="button" wire:click="confirmDelete('category', {{ $cat->id }}, '{{ addslashes($cat->name) }}')" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer">Eliminar</button>
                             </div>
                         </div>
                     @endforeach
@@ -645,7 +655,7 @@ new class extends Component
             </div>
 
             {{-- Columna Derecha: Equipos / Trabajos dentro del Rubro --}}
-            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+            <div class="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5 min-w-0">
                 <h3 class="text-lg font-bold text-slate-900">Equipos o Servicios Específicos</h3>
 
                 <form wire:submit="saveItem" class="space-y-3 bg-slate-50 p-4 rounded-lg border border-slate-200">
@@ -669,7 +679,7 @@ new class extends Component
                                    class="w-full rounded-lg border-slate-300 text-sm">
                         </div>
                     </div>
-                    <div class="flex items-center justify-between pt-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
                         <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700">
                             <input type="checkbox" wire:model="itemActive" class="rounded text-brand-primary">
                             Visible para clientes
@@ -687,14 +697,14 @@ new class extends Component
 
                 <div class="divide-y divide-slate-100">
                     @foreach ($items as $item)
-                        <div class="py-3 flex items-center justify-between gap-3">
-                            <div>
-                                <div class="font-bold text-slate-900 text-sm">{{ $item->name }}</div>
+                        <div class="py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 min-w-0">
+                            <div class="min-w-0 flex-1">
+                                <div class="font-bold text-slate-900 text-sm break-words">{{ $item->name }}</div>
                                 <div class="text-xs text-slate-500">Base visita: ${{ number_format($item->base_fee_usd, 2) }} • {{ $item->is_active ? 'Activo' : 'Oculto' }}</div>
                             </div>
-                            <div class="flex items-center gap-2">
+                            <div class="flex items-center gap-2 shrink-0">
                                 <button type="button" wire:click="editItem({{ $item->id }})" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 cursor-pointer">Editar</button>
-                                <button type="button" wire:click="confirmDelete('item', {{ $item->id }}, '{{ $item->name }}')" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer">Eliminar</button>
+                                <button type="button" wire:click="confirmDelete('item', {{ $item->id }}, '{{ addslashes($item->name) }}')" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer">Eliminar</button>
                             </div>
                         </div>
                     @endforeach
@@ -705,7 +715,7 @@ new class extends Component
 
     {{-- ==================== TAB 3: FALLAS Y PRECIOS ==================== --}}
     @if ($activeTab === 'issues')
-        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+        <div class="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5 min-w-0">
             <h3 class="text-lg font-bold text-slate-900">Tabulador de Fallas y Presupuestos Estimados (USD)</h3>
 
             <form wire:submit="saveIssue" class="grid grid-cols-1 md:grid-cols-12 gap-3 bg-slate-50 p-4 rounded-lg border border-slate-200 items-end">
@@ -722,13 +732,15 @@ new class extends Component
                     <input type="text" wire:model="issueName" placeholder="Ej. No enfría / Falta de gas"
                            class="w-full rounded-lg border-slate-300 text-sm">
                 </div>
-                <div class="md:col-span-1">
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Mín ($)</label>
-                    <input type="number" step="0.01" wire:model="issueMinUsd" class="w-full rounded-lg border-slate-300 text-sm">
-                </div>
-                <div class="md:col-span-1">
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Máx ($)</label>
-                    <input type="number" step="0.01" wire:model="issueMaxUsd" class="w-full rounded-lg border-slate-300 text-sm">
+                <div class="grid grid-cols-2 md:contents gap-3">
+                    <div class="md:col-span-1">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Mín ($)</label>
+                        <input type="number" step="0.01" wire:model="issueMinUsd" class="w-full rounded-lg border-slate-300 text-sm">
+                    </div>
+                    <div class="md:col-span-1">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Máx ($)</label>
+                        <input type="number" step="0.01" wire:model="issueMaxUsd" class="w-full rounded-lg border-slate-300 text-sm">
+                    </div>
                 </div>
                 <div class="md:col-span-2 flex gap-2">
                     <button type="submit" class="w-full py-2 px-3 rounded-lg bg-brand-primary text-white text-xs font-bold hover:bg-sky-600 cursor-pointer">
@@ -739,14 +751,14 @@ new class extends Component
 
             <div class="divide-y divide-slate-100">
                 @forelse ($issues as $iss)
-                    <div class="py-3.5 flex items-center justify-between gap-4">
-                        <div>
-                            <div class="font-bold text-slate-900 text-sm">{{ $iss->name }}</div>
+                    <div class="py-3.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-4 min-w-0">
+                        <div class="min-w-0 flex-1">
+                            <div class="font-bold text-slate-900 text-sm break-words">{{ $iss->name }}</div>
                             <div class="text-xs text-slate-500">Rango estimado: ${{ number_format($iss->estimated_min_usd, 2) }} – ${{ number_format($iss->estimated_max_usd, 2) }} USD</div>
                         </div>
-                        <div class="flex items-center gap-2">
+                        <div class="flex items-center gap-2 shrink-0">
                             <button type="button" wire:click="editIssue({{ $iss->id }})" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 cursor-pointer">Editar</button>
-                            <button type="button" wire:click="confirmDelete('issue', {{ $iss->id }}, '{{ $iss->name }}')" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer">Eliminar</button>
+                            <button type="button" wire:click="confirmDelete('issue', {{ $iss->id }}, '{{ addslashes($iss->name) }}')" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer">Eliminar</button>
                         </div>
                     </div>
                 @empty
@@ -758,7 +770,7 @@ new class extends Component
 
     {{-- ==================== TAB 4: UBICACIONES / ZONAS ==================== --}}
     @if ($activeTab === 'zones')
-        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+        <div class="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5 min-w-0">
             <h3 class="text-lg font-bold text-slate-900">Zonas de Cobertura y Traslado</h3>
 
             <form wire:submit="saveZone" class="grid grid-cols-1 md:grid-cols-12 gap-3 bg-slate-50 p-4 rounded-lg border border-slate-200 items-end">
@@ -783,14 +795,14 @@ new class extends Component
 
             <div class="divide-y divide-slate-100">
                 @foreach ($zones as $z)
-                    <div class="py-3.5 flex items-center justify-between">
-                        <div>
-                            <div class="font-bold text-slate-900 text-sm">{{ $z->city }} • {{ $z->zone_name }}</div>
+                    <div class="py-3.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 min-w-0">
+                        <div class="min-w-0 flex-1">
+                            <div class="font-bold text-slate-900 text-sm break-words">{{ $z->city }} • {{ $z->zone_name }}</div>
                             <div class="text-xs text-slate-500">Recargo traslado: ${{ number_format($z->surcharge_usd, 2) }} USD</div>
                         </div>
-                        <div class="flex items-center gap-2">
+                        <div class="flex items-center gap-2 shrink-0">
                             <button type="button" wire:click="editZone({{ $z->id }})" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 cursor-pointer">Editar</button>
-                            <button type="button" wire:click="confirmDelete('zone', {{ $z->id }}, '{{ $z->zone_name }}')" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer">Eliminar</button>
+                            <button type="button" wire:click="confirmDelete('zone', {{ $z->id }}, '{{ addslashes($z->zone_name) }}')" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer">Eliminar</button>
                         </div>
                     </div>
                 @endforeach
@@ -800,7 +812,7 @@ new class extends Component
 
     {{-- ==================== TAB 5: TASA BCV Y AJUSTES ==================== --}}
     @if ($activeTab === 'settings')
-        <form wire:submit="saveGeneralSettings" class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5 max-w-3xl">
+        <form wire:submit="saveGeneralSettings" class="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5 max-w-3xl min-w-0">
             <h3 class="text-lg font-bold text-slate-900">Tasa BCV e Identidad del Negocio</h3>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -839,10 +851,9 @@ new class extends Component
     @endif
 
     {{-- ==================== TAB 6: PERSONAL TÉCNICO ==================== --}}
-
     @if ($activeTab === 'technicians')
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <form wire:submit="createTechnician" class="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 min-w-0">
+            <form wire:submit="createTechnician" class="lg:col-span-5 bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 h-fit min-w-0">
                 <h3 class="text-lg font-bold text-slate-900">Registrar Nuevo Técnico</h3>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Nombre Completo *</label>
@@ -871,16 +882,16 @@ new class extends Component
                 </button>
             </form>
 
-            <div class="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <div class="lg:col-span-7 bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 min-w-0">
                 <h3 class="text-lg font-bold text-slate-900">Personal Técnico Activo</h3>
                 <div class="divide-y divide-slate-100">
                     @forelse ($technicians as $tech)
-                        <div class="py-3.5 flex items-center justify-between">
-                            <div>
-                                <div class="font-bold text-slate-900 text-sm">{{ $tech->name }}</div>
-                                <div class="text-xs text-slate-500">{{ $tech->specialty }} • {{ $tech->phone }} • {{ $tech->email }}</div>
+                        <div class="py-3.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 min-w-0">
+                            <div class="min-w-0 flex-1">
+                                <div class="font-bold text-slate-900 text-sm break-words">{{ $tech->name }}</div>
+                                <div class="text-xs text-slate-500 break-words">{{ $tech->specialty }} • {{ $tech->phone }} • {{ $tech->email }}</div>
                             </div>
-                            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700">Activo</span>
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 shrink-0">Activo</span>
                         </div>
                     @empty
                         <p class="py-6 text-center text-sm text-slate-500">Aún no hay técnicos registrados.</p>
@@ -890,12 +901,12 @@ new class extends Component
         </div>
     @endif
 
-    {{-- ==================== TAB 6: CATÁLOGO / REPUESTOS ==================== --}}
+    {{-- ==================== TAB 7: CATÁLOGO / REPUESTOS ==================== --}}
     @if ($activeTab === 'products')
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 min-w-0">
             {{-- Columna Izquierda: Formulario de Producto --}}
-            <form wire:submit="saveProduct" class="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 h-fit">
-                <div class="flex items-center justify-between">
+            <form wire:submit="saveProduct" class="lg:col-span-5 bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 h-fit min-w-0">
+                <div class="flex items-center justify-between gap-2">
                     <h3 class="text-lg font-bold text-slate-900">
                         {{ $editingProductId ? 'Editar Producto' : 'Nuevo Repuesto / Material' }}
                     </h3>
@@ -960,7 +971,7 @@ new class extends Component
                               class="w-full rounded-lg border-slate-300 text-sm"></textarea>
                 </div>
 
-                <div class="flex items-center justify-between pt-2">
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
                     <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700">
                         <input type="checkbox" wire:model="productActive" class="rounded text-brand-primary">
                         Visible en Tienda
@@ -982,18 +993,18 @@ new class extends Component
             </form>
 
             {{-- Columna Derecha: Inventario Registrado --}}
-            <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+            <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden min-w-0">
+                <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
                     <h3 class="text-lg font-bold text-slate-900">Inventario en Catálogo ({{ $products->count() }})</h3>
                     <span class="text-xs text-slate-500">Tasa BCV: Bs. {{ number_format($bcvRate, 2, ',', '.') }}</span>
                 </div>
 
                 <div class="divide-y divide-slate-100">
                     @forelse ($products as $prod)
-                        <div class="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70">
-                            <div class="space-y-1">
+                        <div class="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0 hover:bg-slate-50/70">
+                            <div class="space-y-1 min-w-0 flex-1">
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <span class="font-extrabold text-sm text-slate-900">{{ $prod->name }}</span>
+                                    <span class="font-extrabold text-sm text-slate-900 break-words">{{ $prod->name }}</span>
                                     @if ($prod->sku)
                                         <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">
                                             {{ $prod->sku }}
@@ -1013,7 +1024,7 @@ new class extends Component
                                 </div>
                             </div>
 
-                            <div class="flex items-center justify-between sm:justify-end gap-4">
+                            <div class="flex items-center justify-between sm:justify-end gap-4 shrink-0">
                                 <div class="text-left sm:text-right">
                                     <div class="font-extrabold text-sm text-slate-900">${{ number_format($prod->price_usd, 2) }} USD</div>
                                     <div class="text-[11px] font-semibold text-brand-primary">
@@ -1039,68 +1050,70 @@ new class extends Component
                         </div>
                     @endforelse
                 </div>
-                {{-- Tabla de Pedidos Recibidos en Tienda --}}
-                <div class="mt-6 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                    <div class="p-5 border-b border-slate-100">
-                        <h3 class="text-lg font-bold text-slate-900">Pedidos de Repuestos Recibidos</h3>
-                        <p class="text-xs text-slate-500">El stock se descuenta únicamente al marcar el pedido como Confirmado o Entregado.</p>
-                    </div>
-
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left text-sm">
-                            <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
-                                <tr>
-                                    <th class="px-5 py-3">Código</th>
-                                    <th class="px-5 py-3">Cliente</th>
-                                    <th class="px-5 py-3">Productos</th>
-                                    <th class="px-5 py-3">Total</th>
-                                    <th class="px-5 py-3">Estado / Inventario</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-100">
-                                @forelse ($orders as $ord)
-                                    <tr>
-                                        <td class="px-5 py-3.5 font-extrabold text-brand-primary">{{ $ord->code }}</td>
-                                        <td class="px-5 py-3.5">
-                                            <div class="font-bold text-slate-900">{{ $ord->customer_name }}</div>
-                                            <div class="text-xs text-slate-500">{{ $ord->customer_phone }} • {{ $ord->delivery_type === 'pickup' ? 'Retiro' : 'Delivery' }}</div>
-                                        </td>
-                                        <td class="px-5 py-3.5 text-xs text-slate-700">
-                                            @foreach ($ord->items as $it)
-                                                <div>{{ $it->quantity }}x {{ $it->product_name }}</div>
-                                            @endforeach
-                                        </td>
-                                        <td class="px-5 py-3.5 font-bold text-slate-900">${{ number_format($ord->total_usd, 2) }} USD</td>
-                                        <td class="px-5 py-3.5">
-                                            <select wire:change="updateOrderStatus({{ $ord->id }}, $event.target.value)"
-                                                    class="text-xs font-bold rounded-lg border-slate-300 py-1.5 px-2.5">
-                                                <option value="pending" @selected($ord->status === 'pending')>Pendiente (Sin descontar)</option>
-                                                <option value="confirmed" @selected($ord->status === 'confirmed')>Confirmado (Descuenta stock)</option>
-                                                <option value="delivered" @selected($ord->status === 'delivered')>Entregado</option>
-                                                <option value="cancelled" @selected($ord->status === 'cancelled')>Cancelado (Restaura stock)</option>
-                                            </select>
-                                        </td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="5" class="px-5 py-8 text-center text-slate-500 text-sm">Aún no hay pedidos registrados.</td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
             </div>
         </div>
     @endif
 
+    {{-- ==================== TAB 8: PEDIDOS TIENDA ==================== --}}
+    @if ($activeTab === 'orders')
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden min-w-0">
+            <div class="p-4 sm:p-6 border-b border-slate-100">
+                <h3 class="text-lg font-bold text-slate-900">Pedidos de Repuestos Recibidos</h3>
+                <p class="text-xs text-slate-500">El stock se descuenta únicamente al marcar el pedido como Confirmado o Entregado.</p>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                        <tr>
+                            <th class="px-4 sm:px-5 py-3.5 whitespace-nowrap">Código</th>
+                            <th class="px-4 sm:px-5 py-3.5 whitespace-nowrap">Cliente</th>
+                            <th class="px-4 sm:px-5 py-3.5 whitespace-nowrap">Productos</th>
+                            <th class="px-4 sm:px-5 py-3.5 whitespace-nowrap">Total</th>
+                            <th class="px-4 sm:px-5 py-3.5 whitespace-nowrap">Estado / Inventario</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @forelse ($orders as $ord)
+                            <tr class="hover:bg-slate-50/70">
+                                <td class="px-4 sm:px-5 py-3.5 font-extrabold text-brand-primary whitespace-nowrap">{{ $ord->code }}</td>
+                                <td class="px-4 sm:px-5 py-3.5">
+                                    <div class="font-bold text-slate-900">{{ $ord->customer_name }}</div>
+                                    <div class="text-xs text-slate-500">{{ $ord->customer_phone }} • {{ $ord->delivery_type === 'pickup' ? 'Retiro' : 'Delivery' }}</div>
+                                </td>
+                                <td class="px-4 sm:px-5 py-3.5 text-xs text-slate-700">
+                                    @foreach ($ord->items as $it)
+                                        <div>{{ $it->quantity }}x {{ $it->product_name }}</div>
+                                    @endforeach
+                                </td>
+                                <td class="px-4 sm:px-5 py-3.5 font-bold text-slate-900 whitespace-nowrap">${{ number_format($ord->total_usd, 2) }} USD</td>
+                                <td class="px-4 sm:px-5 py-3.5">
+                                    <select wire:change="updateOrderStatus({{ $ord->id }}, $event.target.value)"
+                                            class="text-xs font-bold rounded-lg border-slate-300 py-1.5 px-2.5">
+                                        <option value="pending" @selected($ord->status === 'pending')>Pendiente (Sin descontar)</option>
+                                        <option value="confirmed" @selected($ord->status === 'confirmed')>Confirmado (Descuenta stock)</option>
+                                        <option value="delivered" @selected($ord->status === 'delivered')>Entregado</option>
+                                        <option value="cancelled" @selected($ord->status === 'cancelled')>Cancelado (Restaura stock)</option>
+                                    </select>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="5" class="px-5 py-8 text-center text-slate-500 text-sm">Aún no hay pedidos registrados.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    @endif
 
     {{-- ==================== MODAL DE CONFIRMACIÓN DE ELIMINACIÓN ==================== --}}
     @if ($confirmDeleteModal)
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
             <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-lg border border-slate-200 space-y-4">
                 <h4 class="text-lg font-extrabold text-slate-900">Confirmar Eliminación</h4>
-                <p class="text-sm text-slate-600">
+                <p class="text-sm text-slate-600 break-words">
                     ¿Estás seguro de que deseas eliminar <strong>{{ $deleteTargetLabel }}</strong>? Esta acción no se puede deshacer.
                 </p>
                 <div class="flex justify-end gap-2.5 pt-2">

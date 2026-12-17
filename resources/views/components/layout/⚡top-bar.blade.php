@@ -33,11 +33,11 @@ new class extends Component
         $this->businessTagline = SystemSetting::getValue('business_tagline', 'Refrigeración, Climatización, Electricidad, Plomería y Servicios Generales');
         $this->businessSchedule = SystemSetting::getValue('business_schedule', 'Lun-Sáb: 8:00 AM - 12:00 PM | 2:00 PM - 5:00 PM');
         $this->cartCount = app(\App\Services\Store\CartService::class)->count();
-        
+
         $status = app(\App\Services\Schedule\ScheduleStatusService::class)->getStatus($this->businessSchedule);
         $this->isWorking = $status['is_working'];
         $this->statusLabel = $status['label'];
-        }
+    }
 };
 ?>
 
@@ -46,11 +46,11 @@ new class extends Component
 
         {{-- Marca --}}
         <a href="{{ route('diagnostic.index') }}" wire:navigate class="flex items-center gap-2 sm:gap-2.5 group min-w-0 flex-1 lg:flex-initial lg:shrink-0">
-        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white p-0.5 flex items-center justify-center shadow-sm ring-1 ring-white/15 group-hover:ring-sky-400/50 transition shrink-0 overflow-hidden">
-            <img src="{{ asset('images/logo-1.jpg') }}"
-                alt="{{ $businessName }}"
-                class="w-full h-full">
-        </div>
+            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white p-0.5 flex items-center justify-center shadow-sm ring-1 ring-white/15 group-hover:ring-sky-400/50 transition shrink-0 overflow-hidden">
+                <img src="{{ asset('images/logo-1.jpg') }}"
+                     alt="{{ $businessName }}"
+                     class="w-full h-full object-contain rounded-full">
+            </div>
 
             <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-1.5 min-w-0">
@@ -156,7 +156,7 @@ new class extends Component
                     @click="open = !open"
                     :aria-expanded="open"
                     aria-label="Abrir menú"
-                    class="inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-brand-navy hover:bg-slate-800 border border-slate-700 text-slate-200 shrink-0 cursor-pointer">
+                    class="inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-brand-navy hover:bg-slate-800 border border-slate-700 text-slate-200 shrink-0 transition cursor-pointer">
                 <svg x-show="!open" class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
                 </svg>
@@ -167,8 +167,16 @@ new class extends Component
         </div>
     </div>
 
-    {{-- Menú Desplegable Móvil --}}
-    <div x-show="open" x-cloak @click.outside="open = false"
+    {{-- Menú Desplegable Móvil con transición suave --}}
+    <div x-show="open"
+         x-cloak
+         @click.outside="open = false"
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="opacity-0 -translate-y-2"
+         x-transition:enter-end="opacity-100 translate-y-0"
+         x-transition:leave="transition ease-in duration-150"
+         x-transition:leave-start="opacity-100 translate-y-0"
+         x-transition:leave-end="opacity-0 -translate-y-2"
          class="lg:hidden border-t border-slate-800 bg-brand-navy px-3 sm:px-6 py-3 space-y-3 text-xs w-full max-w-full">
 
         <nav class="flex flex-col gap-1.5">

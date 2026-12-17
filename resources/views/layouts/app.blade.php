@@ -10,7 +10,7 @@
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-900 font-sans antialiased">
+<body class="min-h-screen bg-slate-50 text-slate-900 font-sans antialiased overflow-x-hidden max-w-full">
 
     @if (request()->routeIs('admin.*', 'technician.*'))
         <livewire:layout.staff-header />

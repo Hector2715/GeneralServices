@@ -32,6 +32,13 @@ class BcvRateService
         return round((float) $rate, 4);
     }
 
+    public function toBolivares(float $amountUsd, ?float $rate = null, int $precision = 2): float
+    {
+        $effectiveRate = $rate ?? $this->getCurrentRate();
+
+        return round($amountUsd * $effectiveRate, $precision);
+    }
+
     public function syncFromSource(bool $silent = false): ?float
     {
         $rate = $this->fetchFromBcvWebsite();

@@ -3,8 +3,10 @@
 
         {{-- Identidad Operativa --}}
         <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl {{ auth()->user()?->isAdmin() ? 'bg-amber-500 text-slate-950' : 'bg-emerald-500 text-slate-950' }} flex items-center justify-center font-black text-xs sm:text-sm shadow-sm shrink-0">
-                GSM
+            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white p-0.5 flex items-center justify-center shadow-sm ring-2 {{ auth()->user()?->isAdmin() ? 'ring-amber-500/70' : 'ring-emerald-500/70' }} shrink-0 overflow-hidden">
+                <img src="{{ asset('images/logo-1.jpg') }}"
+                    alt="General Service Morales"
+                    class="w-full h-full object-contain rounded-xl">
             </div>
 
             <div class="min-w-0">

@@ -144,8 +144,14 @@ new class extends Component
                         </label>
 
                         <button type="submit"
-                                class="w-full py-3 rounded-xl bg-brand-primary text-white text-sm font-bold hover:bg-sky-600 shadow-sm transition cursor-pointer">
-                            Entrar
+                                wire:loading.attr="disabled"
+                                class="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-brand-primary text-white text-sm font-bold hover:bg-sky-600 disabled:opacity-60 disabled:cursor-not-allowed shadow-sm transition cursor-pointer">
+                                <svg wire:loading class="w-4 h-4 animate-spin text-white shrink-0" fill="none" viewBox="0 0 24 24">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                                </svg>
+                            <span wire:loading.remove>Iniciar Sesión</span>
+                            <span wire:loading>Iniciando sesión...</span>
                         </button>
                     </form>
                 @else
@@ -164,7 +170,7 @@ new class extends Component
 
                         <div>
                             <label class="block text-xs font-bold text-slate-700 mb-1">Teléfono / WhatsApp *</label>
-                            <input type="text" wire:model="phone" placeholder="Ej. 0424-8661573"
+                            <input type="tel" wire:model="phone" input-mode="numeric" max-length="11" x-on:input="$el.value = $el.value.replace(/\D/g, '').slice(0, 11)" placeholder="Ej. 0424-8661573"
                                    class="w-full rounded-xl border-slate-300 text-sm">
                             @error('phone') <p class="text-xs text-rose-600 font-semibold mt-1">{{ $message }}</p> @enderror
                         </div>
@@ -189,8 +195,14 @@ new class extends Component
                         @error('password') <p class="text-xs text-rose-600 font-semibold">{{ $message }}</p> @enderror
 
                         <button type="submit"
-                                class="w-full py-3 rounded-xl bg-brand-primary text-white text-sm font-bold hover:bg-sky-600 shadow-sm transition cursor-pointer">
-                            Crear mi Cuenta
+                                wire:loading.attr="disabled"
+                                class="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-brand-primary text-white text-sm font-bold hover:bg-sky-600 disabled:opacity-60 disabled:cursor-not-allowed shadow-sm transition cursor-pointer">
+                            <svg wire:loading class="w-4 h-4 animate-spin text-white shrink-0" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                            </svg>
+                            <span wire:loading.remove>Registrarme</span>
+                            <span wire:loading>Registrando...</span>
                         </button>
                     </form>
                 @endif

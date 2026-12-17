@@ -56,8 +56,10 @@ new class extends Component
             {{-- Identidad y Ubicación --}}
             <div class="md:col-span-5 space-y-3">
                 <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-lg bg-brand-primary text-white flex items-center justify-center font-black shadow-xs">
-                        GSM
+                    <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white p-0.5 flex items-center justify-center shadow-sm ring-1 ring-white/15 group-hover:ring-sky-400/50 transition shrink-0 overflow-hidden">
+                        <img src="{{ asset('images/logo-1.jpg') }}"
+                        alt="General Service Morales"
+                        class="w-full h-full">
                     </div>
                     <div>
                         <h3 class="text-white font-extrabold text-base tracking-tight">General Service Morales</h3>
@@ -117,7 +119,7 @@ new class extends Component
         </div>
 
         <div class="mt-8 pt-6 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
-            <span>© {{ date('Y') }} General Service Morales. Todos los derechos reservados. Desarrollado por  <a href="https://www.refriexpress.com.ve" target="_blank" rel="noopener noreferrer" class="text-emerald-400 hover:underline font-semibold">MejiasDev</a> </span>
+            <span>© {{ date('Y') }} General Service Morales. Todos los derechos reservados. Desarrollado por  <a href="https://www.refriexpress.com.ve" target="_blank" rel="noopener noreferrer" class="text-emerald-400 hover:underline font-semibold">MejiasDev.</a> </span>
             <span>Pariaguán, Estado Anzoátegui, Venezuela</span>
         </div>
     </div>

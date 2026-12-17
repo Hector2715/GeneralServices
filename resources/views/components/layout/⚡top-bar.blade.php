@@ -45,13 +45,12 @@ new class extends Component
     <div class="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2 flex items-center justify-between gap-1.5 sm:gap-2 min-w-0">
 
         {{-- Marca --}}
-        <a href="{{ route('diagnostic.index') }}" wire:navigate class="flex items-center gap-2 group min-w-0 flex-1 lg:flex-initial lg:shrink-0">
-            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-brand-primary group-hover:bg-sky-500 flex items-center justify-center shadow-sm transition shrink-0">
-                <svg class="w-4 h-4 sm:w-5 sm:h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-            </div>
+        <a href="{{ route('diagnostic.index') }}" wire:navigate class="flex items-center gap-2 sm:gap-2.5 group min-w-0 flex-1 lg:flex-initial lg:shrink-0">
+        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white p-0.5 flex items-center justify-center shadow-sm ring-1 ring-white/15 group-hover:ring-sky-400/50 transition shrink-0 overflow-hidden">
+            <img src="{{ asset('images/logo-1.jpg') }}"
+                alt="{{ $businessName }}"
+                class="w-full h-full">
+        </div>
 
             <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-1.5 min-w-0">

@@ -9,10 +9,12 @@ use App\Models\SystemSetting;
 use App\Services\Currency\BcvRateService;
 use App\Services\Diagnostic\DiagnosticQuoteService;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 new class extends Component
 {
+    #[Url(as: 'step', history: true)]
     public int $step = 1;
 
     // Paso 1: Rubro, Equipo o Servicio Personalizado
@@ -463,9 +465,17 @@ new class extends Component
                         class="px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-700 hover:bg-slate-50 cursor-pointer">
                     Anterior
                 </button>
-                <button type="button" wire:click="goToStep3"
-                        class="px-6 py-2.5 rounded-xl bg-brand-primary text-white text-sm font-bold hover:bg-sky-600 shadow-sm cursor-pointer">
-                    Continuar a Ubicación →
+                <button type="button"
+                        wire:click="goToStep3"
+                        wire:loading.attr="disabled"
+                        wire:target="goToStep3"
+                        class="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-brand-primary text-white text-sm font-bold hover:bg-sky-600 disabled:opacity-60 disabled:cursor-not-allowed shadow-sm transition cursor-pointer">
+                    <svg wire:loading wire:target="goToStep3" class="w-4 h-4 animate-spin text-white shrink-0" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                    </svg>
+                    <span wire:loading.remove wire:target="goToStep3">Continuar a Ubicación</span>
+                    <span wire:loading wire:target="goToStep3">Cargando...</span>
                 </button>
             </div>
         </div>
@@ -539,9 +549,17 @@ new class extends Component
                         class="px-4 py-2.5 rounded-lg border border-slate-300 text-sm font-bold text-slate-700 hover:bg-slate-50 cursor-pointer">
                     Anterior
                 </button>
-                <button type="button" wire:click="goToStep4"
-                        class="px-6 py-2.5 rounded-lg bg-brand-primary text-white text-sm font-bold hover:bg-sky-600 shadow-sm cursor-pointer">
-                    Ver Presupuesto Estimado →
+                <button type="button"
+                        wire:click="goToStep4"
+                        wire:loading.attr="disabled"
+                        wire:target="goToStep4"
+                        class="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg bg-brand-primary text-white text-sm font-bold hover:bg-sky-600 disabled:opacity-60 disabled:cursor-not-allowed shadow-sm transition cursor-pointer">
+                    <svg wire:loading wire:target="goToStep4" class="w-4 h-4 animate-spin text-white shrink-0" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                    </svg>
+                    <span wire:loading.remove wire:target="goToStep4">Ver presupuesto estimado</span>
+                    <span wire:loading wire:target="goToStep4">Calculando...</span>
                 </button>
             </div>
         </div>
@@ -556,7 +574,7 @@ new class extends Component
                 <div>
                     <span class="text-xs font-bold uppercase tracking-wider text-brand-primary">Diagnóstico Preliminar</span>
                     <h2 class="text-lg sm:text-2xl font-extrabold text-slate-900 mt-1">
-                        Resumen de tu Solicitud y Presupuesto Estimado
+                        Resumen de tu solicitud y presupuesto estimado
                     </h2>
                 </div>
 
@@ -628,9 +646,17 @@ new class extends Component
                             class="px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-700 hover:bg-slate-50 cursor-pointer">
                         Anterior
                     </button>
-                    <button type="button" wire:click="submitDiagnostic"
-                            class="px-7 py-3 rounded-xl bg-brand-primary text-white text-sm font-extrabold hover:bg-sky-500 shadow-md transition cursor-pointer">
-                        Confirmar y Enviar Solicitud de Diagnóstico
+                    <button type="button"
+                            wire:click="submitDiagnostic"
+                            wire:loading.attr="disabled"
+                            wire:target="submitDiagnostic"
+                            class="inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl bg-brand-primary text-white text-sm font-extrabold hover:bg-sky-500 disabled:opacity-60 disabled:cursor-not-allowed shadow-md transition cursor-pointer">
+                        <svg wire:loading wire:target="submitDiagnostic" class="w-4 h-4 animate-spin text-white shrink-0" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                        </svg>
+                        <span wire:loading.remove wire:target="submitDiagnostic">Confirmar</span>
+                        <span wire:loading wire:target="submitDiagnostic">Enviando solicitud...</span>
                     </button>
                 </div>
             </div>
@@ -658,7 +684,7 @@ new class extends Component
                 <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
                     <a href="{{ $this->whatsappUrl }}" target="_blank"
                        class="w-full sm:w-auto px-6 py-3 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 transition">
-                        Enviar Resumen por WhatsApp
+                        Enviar resumen por whatsApp
                     </a>
                     <button type="button" wire:click="restartWizard"
                             class="w-full sm:w-auto px-6 py-3 rounded-xl border border-slate-300 text-sm font-bold text-slate-700 hover:bg-slate-50 cursor-pointer">

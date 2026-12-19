@@ -501,12 +501,12 @@ new class extends Component
         @php
             $tabs = [
                 'requests' => 'Solicitudes Recibidas',
-                'categories' => '1. Rubros y Equipos',
-                'issues' => '2. Fallas y Precios',
-                'zones' => '3. Ubicaciones / Zonas',
-                'settings' => '4. Tasa BCV y Horarios',
-                'technicians' => '5. Equipo Técnico',
-                'products' => '6. Catálogo de Repuestos',
+                'categories' => 'Rubros y Equipos',
+                'issues' => 'Fallas y Precios',
+                'zones' => 'Ubicaciones / Zonas',
+                'settings' => ' Tasa BCV y Horarios',
+                'technicians' => 'Equipo Técnico',
+                'products' => 'Catálogo de Repuestos',
                 'orders' => 'Pedidos Tienda',
             ];
         @endphp
@@ -719,31 +719,35 @@ new class extends Component
             <h3 class="text-lg font-bold text-slate-900">Tabulador de Fallas y Presupuestos Estimados (USD)</h3>
 
             <form wire:submit="saveIssue" class="grid grid-cols-1 md:grid-cols-12 gap-3 bg-slate-50 p-4 rounded-lg border border-slate-200 items-end">
-                <div class="md:col-span-4">
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Equipo / Servicio *</label>
-                    <select wire:model.live="selectedItemIdForIssue" class="w-full rounded-lg border-slate-300 text-sm">
+                <div class="md:col-span-3 min-w-0">
+                    <label for="issue-item-select" class="block text-xs font-semibold text-slate-700 mb-1">Equipo / Servicio *</label>
+                    <select id="issue-item-select" wire:model.live="selectedItemIdForIssue" class="w-full min-w-0 rounded-lg border-slate-300 text-sm">
                         @foreach ($allItems as $itm)
                             <option value="{{ $itm->id }}">{{ $itm->category?->name }} → {{ $itm->name }}</option>
                         @endforeach
                     </select>
                 </div>
-                <div class="md:col-span-4">
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Falla o Requerimiento *</label>
-                    <input type="text" wire:model="issueName" placeholder="Ej. No enfría / Falta de gas"
-                           class="w-full rounded-lg border-slate-300 text-sm">
+
+                <div class="md:col-span-3 min-w-0">
+                    <label for="issue-name-input" class="block text-xs font-semibold text-slate-700 mb-1">Falla o Requerimiento *</label>
+                    <input id="issue-name-input" type="text" wire:model="issueName" placeholder="Ej. No enfría / Falta de gas"
+                        class="w-full min-w-0 rounded-lg border-slate-300 text-sm">
                 </div>
-                <div class="grid grid-cols-2 md:contents gap-3">
-                    <div class="md:col-span-1">
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Mín ($)</label>
-                        <input type="number" step="0.01" wire:model="issueMinUsd" class="w-full rounded-lg border-slate-300 text-sm">
-                    </div>
-                    <div class="md:col-span-1">
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Máx ($)</label>
-                        <input type="number" step="0.01" wire:model="issueMaxUsd" class="w-full rounded-lg border-slate-300 text-sm">
-                    </div>
+
+                <div class="md:col-span-2 min-w-0">
+                    <label for="issue-min-input" class="block text-xs font-semibold text-slate-700 mb-1">Mín ($)</label>
+                    <input id="issue-min-input" data-decimals="2" type="number" step="0.01" min="0" wire:model="issueMinUsd"
+                        class="w-full min-w-0 rounded-lg border-slate-300 text-sm tabular-nums">
                 </div>
-                <div class="md:col-span-2 flex gap-2">
-                    <button type="submit" class="w-full py-2 px-3 rounded-lg bg-brand-primary text-white text-xs font-bold hover:bg-sky-600 cursor-pointer">
+
+                <div class="md:col-span-2 min-w-0">
+                    <label for="issue-max-input" class="block text-xs font-semibold text-slate-700 mb-1">Máx ($)</label>
+                    <input id="issue-max-input" data-decimals="2" type="number" step="0.01" min="0" wire:model="issueMaxUsd"
+                        class="w-full min-w-0 rounded-lg border-slate-300 text-sm tabular-nums">
+                </div>
+
+                <div class="md:col-span-2 flex gap-2 min-w-0">
+                    <button type="submit" class="w-full py-2 px-3 rounded-lg bg-brand-primary text-white text-xs font-bold hover:bg-sky-600 cursor-pointer whitespace-nowrap">
                         {{ $editingIssueId ? 'Guardar' : 'Agregar' }}
                     </button>
                 </div>

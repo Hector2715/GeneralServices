@@ -447,7 +447,7 @@ new class extends Component
             {{-- Detalle adicional / Descripción libre de la falla --}}
             <div class="space-y-2">
                 <label class="block text-sm font-bold text-slate-800">
-                    {{ $this->availableIssues->isNotEmpty() ? 'Detalles adicionales de la falla (Opcional)' : 'Describe la falla o trabajo que necesitas *' }}
+                    {{ $this->availableIssues->isNotEmpty() ? 'Detalles adicionales' : 'Describe la falla o trabajo que necesitas *' }}
                 </label>
                 <textarea wire:model="customIssueDescription" rows="3"
                           placeholder="Ej. El equipo enciende pero a los 10 minutos se apaga el compresor, marca error E4 en pantalla..."

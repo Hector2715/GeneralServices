@@ -27,10 +27,14 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
-        'role',
         'phone',
         'specialty',
+        'role',
         'is_active',
+        'last_logout_at',
+        'two_factor_code',
+        'two_factor_expires_at',
+        'email_verified_at',
     ];
 
     // Dentro de casts() en User.php:
@@ -38,8 +42,9 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'last_logout_at' => 'datetime',
+            'two_factor_expires_at' => 'datetime',
             'password' => 'hashed',
-            'role' => \App\Enums\UserRole::class,
             'is_active' => 'boolean',
         ];
     }
